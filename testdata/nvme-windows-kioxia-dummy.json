@@ -1,0 +1,133 @@
+{
+  "json_format_version": [
+    1,
+    0
+  ],
+  "smartctl": {
+    "version": [
+      7,
+      5
+    ],
+    "pre_release": false,
+    "svn_revision": "5714",
+    "platform_info": "x86_64-w64-mingw32-w11-b26300",
+    "build_info": "(AppVeyor)",
+    "argv": [
+      "smartctl",
+      "-j",
+      "-a",
+      "/dev/sda"
+    ],
+    "exit_status": 0
+  },
+  "local_time": {
+    "time_t": 0,
+    "asctime": "Thu Jan  1 00:00:00 1970 UTC"
+  },
+  "device": {
+    "name": "/dev/sda",
+    "info_name": "/dev/sda",
+    "type": "nvme",
+    "protocol": "NVMe"
+  },
+  "model_name": "DUMMY NVMe SSD",
+  "serial_number": "DUMMYSERIAL0002",
+  "firmware_version": "DUMMYFW2",
+  "nvme_version": {
+    "string": "1.4",
+    "value": 66560
+  },
+  "nvme_number_of_namespaces": 1,
+  "nvme_namespaces": [
+    {
+      "id": 1,
+      "size": {
+        "blocks": 2000409264,
+        "bytes": 1024209543168
+      },
+      "capacity": {
+        "blocks": 2000409264,
+        "bytes": 1024209543168
+      },
+      "utilization": {
+        "blocks": 2000409264,
+        "bytes": 1024209543168
+      },
+      "formatted_lba_size": 512,
+      "eui64": {
+        "oui": 0,
+        "ext_id": 0
+      }
+    }
+  ],
+  "user_capacity": {
+    "blocks": 2000409264,
+    "bytes": 1024209543168
+  },
+  "logical_block_size": 512,
+  "smart_support": {
+    "available": true,
+    "enabled": true
+  },
+  "nvme_composite_temperature_threshold": {
+    "warning": 83,
+    "critical": 85
+  },
+  "temperature": {
+    "op_limit_max": 83,
+    "critical_limit_max": 85,
+    "current": 37
+  },
+  "smart_status": {
+    "passed": true,
+    "nvme": {
+      "value": 0
+    }
+  },
+  "nvme_smart_health_information_log": {
+    "nsid": -1,
+    "critical_warning": 0,
+    "temperature": 37,
+    "available_spare": 100,
+    "available_spare_threshold": 10,
+    "percentage_used": 1,
+    "data_units_read": 1000000,
+    "data_units_written": 2000000,
+    "host_reads": 1000000,
+    "host_writes": 2000000,
+    "controller_busy_time": 0,
+    "power_cycles": 50,
+    "power_on_hours": 2000,
+    "unsafe_shutdowns": 3,
+    "media_errors": 150,
+    "num_err_log_entries": 160,
+    "warning_temp_time": 0,
+    "critical_comp_time": 0,
+    "temperature_sensors": [
+      37
+    ]
+  },
+  "spare_available": {
+    "current_percent": 100,
+    "threshold_percent": 10
+  },
+  "endurance_used": {
+    "current_percent": 1
+  },
+  "power_cycle_count": 50,
+  "power_on_time": {
+    "hours": 2000
+  },
+  "nvme_error_information_log": {
+    "size": 256,
+    "read": 16,
+    "unread": 0
+  },
+  "nvme_self_test_log": {
+    "nsid": -1,
+    "current_self_test_operation": {
+      "value": 0,
+      "string": "No self-test in progress"
+    }
+  }
+}

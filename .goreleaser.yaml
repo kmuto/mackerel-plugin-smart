@@ -33,6 +33,15 @@ nfpms:
       - deb
       - rpm
     bindir: /usr/bin
+    # Note: `type: doc` is intentionally omitted. nfpm drops doc-typed files from
+    # .deb packages, so plain files are used to land them in both deb and rpm.
+    contents:
+      - src: README.md
+        dst: /usr/share/doc/mackerel-plugin-smart/README.md
+      - src: LICENSE
+        dst: /usr/share/doc/mackerel-plugin-smart/LICENSE
+      - src: NOTICE
+        dst: /usr/share/doc/mackerel-plugin-smart/NOTICE
 
 checksum:
   name_template: "checksums.txt"

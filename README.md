@@ -8,7 +8,7 @@
 
 - [smartmontools](https://www.smartmontools.org/) **7.0 以降**が必要です（`smartctl -j` の JSON 出力を使用します）。
 - 実行には root / 管理者権限が必要です。
-- 対応環境は Linux（SATA/ATA・NVMe・SAS/SCSI）です。macOS（Apple Silicon 内蔵 NVMe）は smartctl 7.5 で動作を確認しています。Windows は未検証です。
+- 対応環境は Linux（SATA/ATA・NVMe・SAS/SCSI）です。Linux は smartctl 7.4、macOS（Apple Silicon 内蔵 NVMe）および Windows（NVMe）は smartctl 7.5 で動作を確認しています。
 
 ## 使い方
 
@@ -18,7 +18,7 @@ mackerel-agent から定期実行（既定で 1 分間隔）されることを�
 
 ```toml
 [plugin.metrics.smart]
-command = ["/path/to/mackerel-plugin-smart"]
+command = ["/usr/bin/mackerel-plugin-smart"]
 ```
 
 mackerel-agent は通常 root で動作するため、smartctl の実行に必要な権限も満たされます。

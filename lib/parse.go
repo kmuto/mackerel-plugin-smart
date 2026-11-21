@@ -41,7 +41,9 @@ type smartJSON struct {
 	ATA struct {
 		Table []ataAttr `json:"table"`
 	} `json:"ata_smart_attributes"`
-	NVMe map[string]json.Number `json:"nvme_smart_health_information_log"`
+	// Values are read lazily as numbers; RawMessage tolerates non-numeric fields
+	// such as temperature_sensors ([]int) that appear in some real outputs.
+	NVMe map[string]json.RawMessage `json:"nvme_smart_health_information_log"`
 
 	// SCSI/SAS
 	SCSIGrownDefectList *int64 `json:"scsi_grown_defect_list"`
@@ -142,6 +144,11 @@ func parseATA(table []ataAttr, m map[string]float64, blockSize int64) {
 			if !ok {
 				continue
 			}
+			// Guard against vendor ID reuse: if a name hint is set, the matched
+			// attribute's name must contain it, otherwise skip (wrong meaning).
+			if def.ataName != "" && !strings.Contains(strings.ToLower(a.Name), def.ataName) {
+				continue
+			}
 			if a.Raw.Value != nil {
 				m[def.key] = float64(*a.Raw.Value)
 			}
@@ -153,21 +160,33 @@ func parseATA(table []ataAttr, m map[string]float64, blockSize int64) {
 			break
 		}
 	}
-	// remaining_life_percent: Wear_Leveling_Count (177) normalized value (higher = better)
-	if a, ok := byID[177]; ok && a.Value != nil {
-		m["remaining_life_percent"] = float64(*a.Value)
+	// remaining_life_percent: normalized value of a wear/life attribute (higher =
+	// better). 177 = Wear_Leveling_Count (Samsung), 202 = Percent_Lifetime_Remain
+	// (Micron/Crucial/Intel).
+	for _, id := range []int{177, 202} {
+		if a, ok := byID[id]; ok && a.Value != nil {
+			m["remaining_life_percent"] = float64(*a.Value)
+			break
+		}
 	}
-	// bytes_written: Total_LBAs_Written (241) raw * logical block size
-	if a, ok := byID[241]; ok && a.Raw.Value != nil {
-		m["bytes_written"] = float64(*a.Raw.Value * blockSize)
+	// bytes_written: Total_LBAs_Written raw * logical block size. 241 on most
+	// drives, 246 on Micron/Crucial.
+	for _, id := range []int{241, 246} {
+		if a, ok := byID[id]; ok && a.Raw.Value != nil {
+			m["bytes_written"] = float64(*a.Raw.Value * blockSize)
+			break
+		}
 	}
 }
 
-func parseNVMe(log map[string]json.Number, m map[string]float64) {
+func parseNVMe(log map[string]json.RawMessage, m map[string]float64) {
 	num := func(k string) (float64, bool) {
 		if v, ok := log[k]; ok {
-			if f, err := v.Float64(); err == nil {
-				return f, true
+			var n json.Number
+			if err := json.Unmarshal(v, &n); err == nil {
+				if f, err := n.Float64(); err == nil {
+					return f, true
+				}
 			}
 		}
 		return 0, false

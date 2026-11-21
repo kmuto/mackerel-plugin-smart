@@ -5,6 +5,10 @@ package mpsmart
 // §5 (mapping) and §6 (graphs) of DESIGN.md.
 //
 //   - ataIDs:     ATA S.M.A.R.T. attribute IDs; the first one present wins.
+//   - ataName:    optional lowercase substring the matched ATA attribute's name
+//     must contain. ATA attribute IDs are vendor-reused (e.g. id 183 is
+//     Runtime_Bad_Block on some drives but SATA_Interfac_Downshift on others),
+//     so this guards against mislabeling across vendors.
 //   - nvmeField:  key under nvme_smart_health_information_log.
 //   - special:    value is derived in parse.go rather than by generic lookup
 //     (top-level fields, computed values, etc.).
@@ -22,6 +26,7 @@ type metricDef struct {
 	special    bool
 	scsi       bool
 	ataIDs     []int
+	ataName    string
 	nvmeField  string
 }
 
@@ -43,10 +48,10 @@ var metricDefs = []metricDef{
 	{key: "write_uncorrected", graph: "io_errors", label: "Write Uncorrected", defaultOn: true, scsi: true},
 	{key: "verify_uncorrected", graph: "io_errors", label: "Verify Uncorrected", defaultOn: true, scsi: true},
 
-	{key: "program_fail", graph: "flash_errors", label: "Program Fail", defaultOn: true, ataIDs: []int{181}},
-	{key: "erase_fail", graph: "flash_errors", label: "Erase Fail", defaultOn: true, ataIDs: []int{182}},
-	{key: "runtime_bad_block", graph: "flash_errors", label: "Runtime Bad Block", defaultOn: true, ataIDs: []int{183}},
-	{key: "end_to_end_errors", graph: "flash_errors", label: "End-to-End Errors", defaultOn: true, ataIDs: []int{184}},
+	{key: "program_fail", graph: "flash_errors", label: "Program Fail", defaultOn: true, ataIDs: []int{181, 171}},
+	{key: "erase_fail", graph: "flash_errors", label: "Erase Fail", defaultOn: true, ataIDs: []int{182, 172}},
+	{key: "runtime_bad_block", graph: "flash_errors", label: "Runtime Bad Block", defaultOn: true, ataIDs: []int{183}, ataName: "bad_block"},
+	{key: "end_to_end_errors", graph: "flash_errors", label: "End-to-End Errors", defaultOn: true, ataIDs: []int{184}, ataName: "end-to-end"},
 
 	{key: "grown_defects", graph: "error_sectors", label: "Grown Defects", defaultOn: true, scsi: true}, // SCSI/SAS reassigned bad sectors
 

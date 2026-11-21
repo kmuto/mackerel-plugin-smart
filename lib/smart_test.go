@@ -128,6 +128,58 @@ func TestParseNVMe_macOS(t *testing.T) {
 	})
 }
 
+// TestParseNVMe_Windows covers the Windows case: smartctl maps the NVMe drive to
+// /dev/sda, and this fixture carries non-zero error indicators (media_errors).
+// Fixture values are dummied (see testdata/README.md).
+func TestParseNVMe_Windows(t *testing.T) {
+	dm := loadMetrics(t, "nvme-windows-kioxia-dummy.json")
+	if dm.Name != "sda" {
+		t.Errorf("Name = %q, want sda (path.Base of /dev/sda)", dm.Name)
+	}
+	if got := dm.DeviceKey(); got != "sda_DUMMYSERIAL0002" {
+		t.Errorf("DeviceKey = %q, want sda_DUMMYSERIAL0002", got)
+	}
+	assertMetrics(t, dm, map[string]float64{
+		"temperature":             37,
+		"power_on_hours":          2000,
+		"power_cycles":            50,
+		"health_passed":           1,
+		"media_errors":            150, // non-zero error indicator
+		"reported_uncorrect":      160, // num_err_log_entries
+		"available_spare_percent": 100,
+		"remaining_life_percent":  99, // 100 - percentage_used(1)
+		"unsafe_shutdowns":        3,
+		"bytes_written":           2000000 * 512000,
+	})
+}
+
+// TestParseATA_MicronVendorIDs covers a Micron/Crucial SSD whose attribute IDs
+// differ from the Samsung-style layout: program/erase fail at 171/172, wear at
+// 202, bytes written at 246, and IDs 183/184 reused for unrelated attributes.
+// Fixture values are from a real Linux smartctl dump with identifiers dummied.
+func TestParseATA_MicronVendorIDs(t *testing.T) {
+	dm := loadMetrics(t, "sata-ssd-crucial-mx200-linux-dummy.json")
+	if dm.Name != "sdb" {
+		t.Errorf("Name = %q, want sdb", dm.Name)
+	}
+	assertMetrics(t, dm, map[string]float64{
+		"temperature":            27,                // top-level, NOT the packed raw 244814053403
+		"program_fail":           0,                 // id 171
+		"erase_fail":             0,                 // id 172
+		"reported_uncorrect":     0,                 // id 187
+		"remaining_life_percent": 77,                // id 202 Percent_Lifetime_Remain (normalized)
+		"bytes_written":          63011647831 * 512, // id 246 Total_LBAs_Written * block size
+	})
+	// id 183 is SATA_Interfac_Downshift here (not Runtime_Bad_Block) and id 184 is
+	// Error_Correction_Count (not End-to-End_Error): the name guard must reject both.
+	if _, ok := dm.Metrics["runtime_bad_block"]; ok {
+		t.Errorf("runtime_bad_block must not be set from SATA_Interfac_Downshift (id 183)")
+	}
+	if _, ok := dm.Metrics["end_to_end_errors"]; ok {
+		t.Errorf("end_to_end_errors must not be set from Error_Correction_Count (id 184)")
+	}
+}
+
 func TestParseSCSI(t *testing.T) {
 	dm := loadMetrics(t, "scsi-sas-seagate-st373453lc.json")
 	if dm.Name != "sdb" {
@@ -248,6 +300,38 @@ func TestFetchMetrics_NVMe(t *testing.T) {
 	key := "smart.io_errors.nvme2_REDACTED.media_errors"
 	if _, ok := m[key]; !ok {
 		t.Errorf("missing %q in %v", key, m)
+	}
+}
+
+func TestFetchMetrics_MultipleDevices(t *testing.T) {
+	b := &fileBackend{
+		dir: filepath.Join("..", "testdata"),
+		devices: []Device{
+			{Name: "/dev/sda", Type: "sat"},
+			{Name: "/dev/nvme2", Type: "nvme"},
+			{Name: "/dev/sdb", Type: "scsi"},
+		},
+		files: map[string]string{
+			"/dev/sda":   "sata-ssd-samsung-mz7wd240.json",
+			"/dev/nvme2": "nvme-intel-ssdpe2kx020t8.json",
+			"/dev/sdb":   "scsi-sas-seagate-st373453lc.json",
+		},
+	}
+	p := &SmartPlugin{Backend: b}
+	m, err := p.FetchMetrics()
+	if err != nil {
+		t.Fatalf("FetchMetrics: %s", err)
+	}
+	// each device must contribute metrics under its own distinct device key
+	want := []string{
+		"smart.temperature.sda_REDACTED.temperature",     // SATA SSD (samsung)
+		"smart.io_errors.nvme2_REDACTED.media_errors",    // NVMe (intel)
+		"smart.error_sectors.sdb_REDACTED.grown_defects", // SAS/SCSI (seagate)
+	}
+	for _, k := range want {
+		if _, ok := m[k]; !ok {
+			t.Errorf("missing %q; got keys %v", k, keysOf(m))
+		}
 	}
 }
 

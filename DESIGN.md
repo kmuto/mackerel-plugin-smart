@@ -27,7 +27,7 @@
 - **smartmontools 7.0 以降**（`-j` JSON 出力が必要）。
 - 実行には **root/管理者権限**が必要。mackerel-agent の実行権限（通常 root）で動く前提。
   - 権限不足や `smartctl` 不在時は、当該デバイスをスキップしログに警告を出す（プラグイン全体は落とさない）。
-- Windows はデバイス表記が `/dev/sda` でなく `/dev/pd0` 等（初版は検証対象外）。
+- Windows: smartctl 7.5 で**取得可能**（検証済み。§9）。`--scan` が返すデバイス名は NVMe でも `/dev/sda` 形式にマップされ（物理ディスクは `/dev/pd0` 等も）、`path.Base` で `sda` となりシリアル併記でキー化できる。`smartctl.exe` の絶対パスは `-smartctl-path` で指定する。
 - macOS: Apple Silicon の内蔵 NVMe も smartctl 7.5 で**取得可能**（検証済み。§9）。ただし `--scan` が返すデバイス名は `/dev/...` ではなく IOKit の IOService パス（例 `IOService:/.../NS_01@1`）。`path.Base` で末尾（`NS_01@1`）を取り出しサニタイズするため、キーの可読性は低いが**シリアル併記で一意・安定**は保たれる。
 
 ---
@@ -77,12 +77,12 @@ SCSI/SAS 固有の値は `scsi_*` フィールド由来（説明欄に出所を�
 | `read_uncorrected` | integer | — | — | ✓ | | SCSI: `scsi_error_counter_log.read.total_uncorrected_errors` |
 | `write_uncorrected` | integer | — | — | ✓ | | SCSI: `...write.total_uncorrected_errors` |
 | `verify_uncorrected` | integer | — | — | ✓ | | SCSI: `...verify.total_uncorrected_errors` |
-| `program_fail` | integer | Program_Fail_Cnt_Total (181) | — | ✓ | | SSD プログラム失敗 |
-| `erase_fail` | integer | Erase_Fail_Count_Total (182) | — | ✓ | | SSD 消去失敗 |
-| `runtime_bad_block` | integer | Runtime_Bad_Block (183) | — | ✓ | | 実行時不良ブロック |
-| `end_to_end_errors` | integer | End-to-End_Error (184) | — | ✓ | | 内部データ経路エラー |
+| `program_fail` | integer | Program_Fail_Cnt_Total (181) / Program_Fail_Count (171) | — | ✓ | | SSD プログラム失敗 |
+| `erase_fail` | integer | Erase_Fail_Count_Total (182) / Erase_Fail_Count (172) | — | ✓ | | SSD 消去失敗 |
+| `runtime_bad_block` | integer | Runtime_Bad_Block (183、名前一致必須) | — | ✓ | | 実行時不良ブロック（id 183 は SATA_Interfac_Downshift 等と衝突するため名前で裏取り） |
+| `end_to_end_errors` | integer | End-to-End_Error (184、名前一致必須) | — | ✓ | | 内部データ経路エラー（id 184 は Error_Correction_Count 等と衝突） |
 | `temperature` | integer(℃) | Temperature_Celsius (194)/Airflow_Temperature_Cel (190) | `temperature` | ✓ | | 温度（top-level `temperature.current` を優先。SCSI も同じ） |
-| `remaining_life_percent` | percentage | Wear_Leveling_Count (177) の normalized | `100 - percentage_used` | | ✓ | 残寿命%（高いほど良い。方向を統一） |
+| `remaining_life_percent` | percentage | Wear_Leveling_Count (177) / Percent_Lifetime_Remain (202) の normalized | `100 - percentage_used` | | ✓ | 残寿命%（高いほど良い。方向を統一） |
 | `available_spare_percent` | percentage | — | `available_spare` (+`available_spare_threshold`) | ✓ | | NVMe 予備領域残% |
 | `health_passed` | integer(0/1) | `smart_status.passed` | `smart_status.passed` | ✓ | | 総合判定（0=NG） |
 | `critical_warning` | integer | — | `critical_warning` (bitfield) | ✓ | | NVMe クリティカル警告 |
@@ -95,11 +95,14 @@ SCSI/SAS 固有の値は `scsi_*` フィールド由来（説明欄に出所を�
 | `power_cycles` | integer | Power_Cycle_Count (12) | `power_cycles` | `scsi_start_stop_cycle_counter.accumulated_start_stop_cycles` |
 | `unsafe_shutdowns` | integer | Power-Off_Retract_Count (192)/POR_Recovery_Count (235) | `unsafe_shutdowns` | — |
 | `load_cycles` | integer | Load_Cycle_Count (193) | — | `...accumulated_load_unload_cycles` |
-| `bytes_written` | bytes | Total_LBAs_Written (241) × `logical_block_size` | `data_units_written` × 512000 | — |
+| `bytes_written` | bytes | Total_LBAs_Written (241 / 246) × `logical_block_size` | `data_units_written` × 512000 | — |
 | `warning_temp_time` | integer | — | `warning_temp_time` | — |
 | `read_corrected` / `write_corrected` / `verify_corrected` | integer | — | — | `scsi_error_counter_log.<rw>.total_errors_corrected` |
 
-> ATA 属性は id 優先でマッチし、ベンダーによる別名を吸収するため name も補助キーにする。
+> ATA 属性は id でマッチする。ただし id はベンダーで再利用される（例: id 183 は Runtime_Bad_Block の
+> こともあれば SATA_Interfac_Downshift のこともある）。誤ラベルを防ぐため、衝突しやすいキー
+> （runtime_bad_block, end_to_end_errors）は **id 一致に加えて属性名の部分一致を必須**にしている。
+> また同じ意味で異なる id を使うベンダー向けに、複数 id を候補として登録している（先頭一致が優先）。
 > `normalized` 指定のキーは `<key>_margin`（normalized value − threshold、0 に近いほど危険）のみを投稿する。
 > 正規化値そのもの（旧 `<key>_health`）はベンダー独自変換で比較不能・冗長なため投稿しない。`_margin` は
 > pre-fail 属性の「閾値割れ手前」を捉える早期警告で、`health_passed`（集約判定）を補完する位置づけ。
@@ -207,9 +210,19 @@ mackerel-plugin-smart/
 
 ## 9. 未決・次アクション
 
-- Windows でのデバイス表記・権限の実機確認（未検証）。
+- 現時点で実機未確認の主要プラットフォームは特になし（Linux/macOS/Windows を確認済み）。SAS/SCSI の実機は smartctl_exporter フィクスチャでのみ検証。
 
 ### 対応済み
+
+- ~~Linux 実機確認・ベンダー別 ATA 属性 ID~~ → smartctl 7.4 / Debian で SATA HDD (WD)・SATA SSD (Crucial/Micron)・NVMe (Intel) の 3 台を検証。Crucial SSD が Samsung 系と異なる ID 体系を使うことが判明し、以下を修正:
+  - ベンダー別 ID を候補追加: program_fail=181/**171**, erase_fail=182/**172**, remaining_life=177/**202**, bytes_written=241/**246**。
+  - **id 衝突による誤ラベルを属性名の裏取りで防止**: id 183 (SATA_Interfac_Downshift)・id 184 (Error_Correction_Count) を runtime_bad_block / end_to_end_errors として誤報しない。
+  - 温度は属性 194 の raw がパック値（例 `244814053403 = "27 (Min/Max 14/57)"`）だが、top-level `temperature.current` を使う設計により正しく 27 を取得できることを実データで確認。
+
+- ~~Windows 実機確認~~ → smartctl 7.5 / Windows 11 の NVMe (KIOXIA) で検証済み。確認できた挙動:
+  - `--scan -j` が NVMe を `/dev/sda` にマップして返し、collect で health log を取得。デバイスキーは `sda_<serial>` で一意・安定。
+  - `nvme_smart_health_information_log.temperature_sensors` のような**非数値（配列）フィールド**を含むため、NVMe ログを `map[string]json.RawMessage` で受けて数値フィールドのみ遅延パースするよう修正（このフィクスチャが回帰を固定）。
+  - 非ゼロの `media_errors` を含むサンプルで故障兆候系の収集も確認。
 
 - ~~normalized の `_health`/`_margin` 二本立てが過剰~~ → ベンダー比較不能で冗長な `_health`（正規化値そのもの）を**廃止**。`_margin`（value − thresh）のみを残し、pre-fail 属性の早期警告（`health_passed` の補完）と位置づけ直した。`normalized` 機構は残し、将来 Seek_Error_Rate 等「raw が無意味な属性」で有効化できる。
 
