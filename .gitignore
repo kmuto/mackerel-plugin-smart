@@ -1,0 +1,11 @@
+# Build artifacts
+/mackerel-plugin-smart
+/dist/
+
+# Go test / coverage output
+*.test
+coverage.out
+*.cover
+
+# Editor / OS
+.DS_Store

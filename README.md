@@ -52,6 +52,12 @@ command = ["/path/to/mackerel-plugin-smart", "-include", "reallocated_sectors,cr
 command = ["/path/to/mackerel-plugin-smart", "-include", "*_uncorrected"]
 ```
 
+> **グロブ指定時の注意**: 上記のように `command` を**配列形式**で指定してください。配列形式は
+> mackerel-agent がシェルを介さず直接実行するため、`*_uncorrected` のようなグロブはそのまま
+> プラグインに渡ります。`command = "... -include *_uncorrected"` のような**文字列形式**は
+> シェル（Unix は `sh`、Windows は cmd）経由で実行され、グロブがシェルに展開・解釈される
+> おそれがあります。文字列形式を使う場合は `'*_uncorrected'` のように引用符で囲んでください。
+
 ```toml
 # 情報系も含めて全キーを収集し、power_on_hours だけ除外
 [plugin.metrics.smart]
