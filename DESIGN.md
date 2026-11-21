@@ -198,7 +198,6 @@ mackerel-plugin-smart/
 | `-smartctl-path` | smartctl のパス（既定 `smartctl`） |
 | `-metric-key-prefix` | メトリックキーのプレフィックス（既定 `smart`） |
 | `-timeout` | smartctl 1 回あたりのタイムアウト秒数（既定 30） |
-| `-tempfile` | helper 用一時ファイル |
 
 ### 実行の堅牢性
 

@@ -21,6 +21,13 @@ archives:
     formats:
       - zip
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    # Setting `files` overrides goreleaser's defaults, so README/LICENSE/NOTICE
+    # must be listed explicitly alongside the screenshot.
+    files:
+      - README.md
+      - LICENSE
+      - NOTICE
+      - mackerel-plugin-smart.png
 
 nfpms:
   - id: packages
@@ -42,6 +49,8 @@ nfpms:
         dst: /usr/share/doc/mackerel-plugin-smart/LICENSE
       - src: NOTICE
         dst: /usr/share/doc/mackerel-plugin-smart/NOTICE
+      - src: mackerel-plugin-smart.png
+        dst: /usr/share/doc/mackerel-plugin-smart/mackerel-plugin-smart.png
 
 checksum:
   name_template: "checksums.txt"

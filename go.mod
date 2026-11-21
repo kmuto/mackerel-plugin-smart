@@ -1,4 +1,4 @@
-module github.com/mackerelio/mackerel-plugin-smart
+module github.com/kmuto/mackerel-plugin-smart
 
 go 1.25.0
 

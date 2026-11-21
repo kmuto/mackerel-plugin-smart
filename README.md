@@ -1,14 +1,45 @@
 # mackerel-plugin-smart
 
-ストレージの S.M.A.R.T. 情報を Mackerel のメトリックとして投稿するプラグインです。
+ストレージの S.M.A.R.T. 情報を [Mackerel](https://ja.mackerel.io) のメトリックとして投稿するプラグインです。
 故障の兆候となる値（代替処理済みセクタ、CRC エラー、温度、寿命 など）をデバイスごとに
 メトリック化します。設計の詳細は [DESIGN.md](DESIGN.md) を参照してください。
+
+![MackerelでのS.M.A.R.T.情報の表示](./mackerel-plugin-smart.png)
 
 ## 前提
 
 - [smartmontools](https://www.smartmontools.org/) **7.0 以降**が必要です（`smartctl -j` の JSON 出力を使用します）。
 - 実行には root / 管理者権限が必要です。
 - 対応環境は Linux（SATA/ATA・NVMe・SAS/SCSI）です。Linux は smartctl 7.4、macOS（Apple Silicon 内蔵 NVMe）および Windows（NVMe）は smartctl 7.5 で動作を確認しています。
+
+## インストール
+
+リリース物は [GitHub Releases](https://github.com/kmuto/mackerel-plugin-smart/releases) で公開しています。
+OS とアーキテクチャ（Intel/AMD は `amd64`、ARM・Apple Silicon は `arm64`）に合ったファイルを
+ダウンロードしてください。
+
+### Linux（deb / rpm）
+
+Debian / Ubuntu 系:
+
+```sh
+sudo dpkg -i mackerel-plugin-smart_<version>_linux_amd64.deb
+```
+
+RHEL / AlmaLinux / Rocky 系:
+
+```sh
+sudo rpm -i mackerel-plugin-smart_<version>_linux_amd64.rpm
+```
+
+バイナリは `/usr/bin/mackerel-plugin-smart`、ドキュメントは `/usr/share/doc/mackerel-plugin-smart/` に
+配置されます。
+
+### Windows / macOS（zip）
+
+`mackerel-plugin-smart_<version>_<os>_<arch>.zip`（例: `..._windows_amd64.zip`,
+`..._darwin_arm64.zip`）をダウンロードして展開し、実行ファイルを任意の場所に配置します。
+`mackerel-agent.conf` の `command` でそのパスを指定します（後述）。
 
 ## 使い方
 
@@ -36,20 +67,19 @@ SMART 情報の読み取りのみを行い、ディスクへの書き込みや�
 | `-smartctl-path` | `smartctl` | smartctl のパス |
 | `-metric-key-prefix` | `smart` | メトリックキーのプレフィックス |
 | `-timeout` | 30 | smartctl 1 回あたりのタイムアウト秒数 |
-| `-tempfile` | | 一時ファイル名 |
 
 オプションを使う場合は、`command` の配列に続けて指定します。
 
 ```toml
 # 代替セクタと CRC だけを収集
 [plugin.metrics.smart]
-command = ["/path/to/mackerel-plugin-smart", "-include", "reallocated_sectors,crc_errors"]
+command = ["/usr/bin/mackerel-plugin-smart", "-include", "reallocated_sectors,crc_errors"]
 ```
 
 ```toml
 # グロブ指定（SCSI の read/write/verify 系をまとめて収集）
 [plugin.metrics.smart]
-command = ["/path/to/mackerel-plugin-smart", "-include", "*_uncorrected"]
+command = ["/usr/bin/mackerel-plugin-smart", "-include", "*_uncorrected"]
 ```
 
 > **グロブ指定時の注意**: 上記のように `command` を**配列形式**で指定してください。配列形式は
@@ -61,7 +91,15 @@ command = ["/path/to/mackerel-plugin-smart", "-include", "*_uncorrected"]
 ```toml
 # 情報系も含めて全キーを収集し、power_on_hours だけ除外
 [plugin.metrics.smart]
-command = ["/path/to/mackerel-plugin-smart", "-all", "-exclude", "power_on_hours"]
+command = ["/usr/bin/mackerel-plugin-smart", "-all", "-exclude", "power_on_hours"]
+```
+
+Windows では、`smartctl.exe` が既定で PATH に含まれないため `-smartctl-path` でパスを指定します。
+TOML の二重引用符文字列ではバックスラッシュ（円記号）をエスケープ（`\\`）してください。
+
+```toml
+[plugin.metrics.smart]
+command = ["mackerel-plugin-smart.exe", "-smartctl-path", "C:\\Program Files\\smartmontools\\bin\\smartctl.exe"]
 ```
 
 動作確認のために、コマンドラインから直接実行することもできます。

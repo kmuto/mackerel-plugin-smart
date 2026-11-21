@@ -179,7 +179,6 @@ func Do() {
 	optPath := flag.String("smartctl-path", "smartctl", "path to smartctl")
 	optPrefix := flag.String("metric-key-prefix", "smart", "metric key prefix")
 	optTimeout := flag.Int("timeout", 30, "timeout in seconds per smartctl invocation")
-	optTempfile := flag.String("tempfile", "", "temp file name")
 	flag.Parse()
 
 	p := &SmartPlugin{
@@ -189,7 +188,7 @@ func Do() {
 		All:     *optAll,
 		Prefix:  *optPrefix,
 	}
+	// All metrics are gauges (no Diff), so the helper never needs a state tempfile.
 	helper := mp.NewMackerelPlugin(p)
-	helper.Tempfile = *optTempfile
 	helper.Run()
 }
