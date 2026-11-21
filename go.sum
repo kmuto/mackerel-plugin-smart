@@ -1,0 +1,6 @@
+github.com/mackerelio/go-mackerel-plugin-helper v0.1.4 h1:U2Yaaj5R/6K5BjM/y36QkOZhvbiobtXEDf4rUxoPEUM=
+github.com/mackerelio/go-mackerel-plugin-helper v0.1.4/go.mod h1:uamT583zYP/mJa7BB/ms+Z+1nO1lVVpcEnz4r/VZUL0=
+github.com/mackerelio/golib v1.2.2 h1:fQfW1o2KvPyIsAH/7+M2J0gpf2jLu+NyYpDCN79zxW4=
+github.com/mackerelio/golib v1.2.2/go.mod h1:itcSOfrsT5XvkzflFPebT43RrliaKDz2T6YGYt3jclw=
+golang.org/x/text v0.25.0 h1:qVyWApTSYLk/drJRO5mDlNYskwQznZmkpV2c8q9zls4=
+golang.org/x/text v0.25.0/go.mod h1:WEdwpYrmk1qmdHvhkSTNPm3app7v4rsT8F2UD6+VHIA=

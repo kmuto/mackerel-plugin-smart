@@ -1,0 +1,83 @@
+# mackerel-plugin-smart
+
+ストレージの S.M.A.R.T. 情報を Mackerel のメトリックとして投稿するプラグインです。
+故障の兆候となる値（代替処理済みセクタ、CRC エラー、温度、寿命 など）をデバイスごとに
+メトリック化します。設計の詳細は [DESIGN.md](DESIGN.md) を参照してください。
+
+## 前提
+
+- [smartmontools](https://www.smartmontools.org/) **7.0 以降**が必要です（`smartctl -j` の JSON 出力を使用します）。
+- 実行には root / 管理者権限が必要です。
+- 対応環境は Linux（SATA/ATA・NVMe・SAS/SCSI）です。macOS（Apple Silicon 内蔵 NVMe）は smartctl 7.5 で動作を確認しています。Windows は未検証です。
+
+## 使い方
+
+本プラグインは他の Mackerel プラグインと同様に、`mackerel-agent.conf` に設定して
+mackerel-agent から定期実行（既定で 1 分間隔）されることを前提としています。
+最小の設定は次のとおりです。
+
+```toml
+[plugin.metrics.smart]
+command = ["/path/to/mackerel-plugin-smart"]
+```
+
+mackerel-agent は通常 root で動作するため、smartctl の実行に必要な権限も満たされます。
+SMART 情報の読み取りのみを行い、ディスクへの書き込みやセルフテストは実行しないため、
+1 分間隔で実行してもストレージへの消耗はありません。
+
+指定できるオプションは次のとおりです。
+
+| オプション | 既定 | 説明 |
+| --- | --- | --- |
+| `-include` | | 収集する意味キー（カンマ区切り、グロブ可） |
+| `-exclude` | | 除外する意味キー（include より優先、グロブ可） |
+| `-all` | false | 情報系も含む全キーを収集します |
+| `-device` | | 対象デバイスを限定します（既定は `smartctl --scan`） |
+| `-smartctl-path` | `smartctl` | smartctl のパス |
+| `-metric-key-prefix` | `smart` | メトリックキーのプレフィックス |
+| `-timeout` | 30 | smartctl 1 回あたりのタイムアウト秒数 |
+| `-tempfile` | | 一時ファイル名 |
+
+オプションを使う場合は、`command` の配列に続けて指定します。
+
+```toml
+# 代替セクタと CRC だけを収集
+[plugin.metrics.smart]
+command = ["/path/to/mackerel-plugin-smart", "-include", "reallocated_sectors,crc_errors"]
+```
+
+```toml
+# グロブ指定（SCSI の read/write/verify 系をまとめて収集）
+[plugin.metrics.smart]
+command = ["/path/to/mackerel-plugin-smart", "-include", "*_uncorrected"]
+```
+
+```toml
+# 情報系も含めて全キーを収集し、power_on_hours だけ除外
+[plugin.metrics.smart]
+command = ["/path/to/mackerel-plugin-smart", "-all", "-exclude", "power_on_hours"]
+```
+
+動作確認のために、コマンドラインから直接実行することもできます。
+
+```sh
+mackerel-plugin-smart -include '*_uncorrected'
+```
+
+## 開発
+
+次のコマンドでテストとビルドを実行します。
+
+```sh
+make test   # testdata の録画 JSON を使ったユニットテスト
+make build
+```
+
+`testdata/` には実機の `smartctl -j` 出力（SATA HDD / SATA SSD / NVMe / SAS・SCSI、
+シリアルは REDACTED 済み）を収録しており、実機がなくてもパースをテストできます。
+出所・ライセンス・元ファイルの対応は [testdata/README.md](testdata/README.md) を参照してください
+（[prometheus-community/smartctl_exporter](https://github.com/prometheus-community/smartctl_exporter) / Apache-2.0 より採取しています）。
+
+## ライセンス
+
+本ソフトウェアは Apache License 2.0 で提供します。詳細は [LICENSE](LICENSE) を参照してください。

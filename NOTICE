@@ -1,0 +1,12 @@
+mackerel-plugin-smart
+Copyright 2026 Kenshi Muto
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+---
+
+This product's test fixtures under testdata/ include smartctl JSON samples taken
+from the prometheus-community/smartctl_exporter project
+(https://github.com/prometheus-community/smartctl_exporter), which is licensed
+under the Apache License, Version 2.0. Serial numbers were redacted in the
+upstream fixtures. See testdata/README.md for details.
