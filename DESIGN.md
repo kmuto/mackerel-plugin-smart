@@ -10,7 +10,7 @@
 | 論点 | 決定 |
 | --- | --- |
 | メトリックの正規化 | **意味で抽象化**。ATA/NVMe/(SAS) の差異を `reallocated_sectors` などの「意味キー」に寄せる変換層を持つ |
-| 投稿値 | **raw カウント + normalized/threshold の両方**。前者は増加監視、後者は閾値接近監視に使う |
+| 投稿値 | **基本は raw カウント**（増加監視向け）。正規化値 − 閾値の `_margin` は補助的に併用。※当初は raw と正規化の二本立てだったが、正規化値そのもの（`_health`）はベンダー比較不能で冗長なため廃止し、実質ほぼ raw に収斂（§9） |
 | デバイスのメトリックキー | **デバイス名 + シリアル併記**（例 `sda_WD_WCC4N0123456`）。安定識別と可読性を両立 |
 | バックエンド | **`smartctl -j`（JSON）一本・全OS共通**。初版は Linux のみ実機検証 |
 | 実装言語 | Go。参考: `mackerel-plugin-mysql`, `mackerel-agent-plugins/mackerel-plugin-inode` |
@@ -81,7 +81,7 @@ SCSI/SAS 固有の値は `scsi_*` フィールド由来（説明欄に出所を�
 | `erase_fail` | integer | Erase_Fail_Count_Total (182) / Erase_Fail_Count (172) | — | ✓ | | SSD 消去失敗 |
 | `runtime_bad_block` | integer | Runtime_Bad_Block (183、名前一致必須) | — | ✓ | | 実行時不良ブロック（id 183 は SATA_Interfac_Downshift 等と衝突するため名前で裏取り） |
 | `end_to_end_errors` | integer | End-to-End_Error (184、名前一致必須) | — | ✓ | | 内部データ経路エラー（id 184 は Error_Correction_Count 等と衝突） |
-| `temperature` | integer(℃) | Temperature_Celsius (194)/Airflow_Temperature_Cel (190) | `temperature` | ✓ | | 温度（top-level `temperature.current` を優先。SCSI も同じ） |
+| `temperature` | integer(℃) | top-level `temperature.current` | top-level `temperature.current` | ✓ | | 全プロトコル共通で top-level を読む。属性 194 の raw はパック値のことがあるため使わない |
 | `remaining_life_percent` | percentage | Wear_Leveling_Count (177) / Percent_Lifetime_Remain (202) の normalized | `100 - percentage_used` | | ✓ | 残寿命%（高いほど良い。方向を統一） |
 | `available_spare_percent` | percentage | — | `available_spare` (+`available_spare_threshold`) | ✓ | | NVMe 予備領域残% |
 | `health_passed` | integer(0/1) | `smart_status.passed` | `smart_status.passed` | ✓ | | 総合判定（0=NG） |
@@ -91,8 +91,8 @@ SCSI/SAS 固有の値は `scsi_*` フィールド由来（説明欄に出所を�
 
 | 意味キー | 単位 | ATA attr (id) | NVMe field | SCSI |
 | --- | --- | --- | --- | --- |
-| `power_on_hours` | integer | Power_On_Hours (9) | `power_on_hours` | top-level `power_on_time.hours` |
-| `power_cycles` | integer | Power_Cycle_Count (12) | `power_cycles` | `scsi_start_stop_cycle_counter.accumulated_start_stop_cycles` |
+| `power_on_hours` | integer | top-level `power_on_time.hours` | top-level `power_on_time.hours` | top-level `power_on_time.hours` |
+| `power_cycles` | integer | top-level `power_cycle_count` | top-level `power_cycle_count` | `scsi_start_stop_cycle_counter.accumulated_start_stop_cycles` |
 | `unsafe_shutdowns` | integer | Power-Off_Retract_Count (192)/POR_Recovery_Count (235) | `unsafe_shutdowns` | — |
 | `load_cycles` | integer | Load_Cycle_Count (193) | — | `...accumulated_load_unload_cycles` |
 | `bytes_written` | bytes | Total_LBAs_Written (241 / 246) × `logical_block_size` | `data_units_written` × 512000 | — |
