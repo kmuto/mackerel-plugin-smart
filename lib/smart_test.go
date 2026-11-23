@@ -7,7 +7,16 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mackerelio/golib/logging"
 )
+
+// quietLogs suppresses the plugin's WARNING logs for tests that intentionally
+// exercise failure paths, so they don't clutter `go test` output. Restored after.
+func quietLogs(t *testing.T) {
+	logging.SetLogLevel(logging.ERROR)
+	t.Cleanup(func() { logging.SetLogLevel(logging.INFO) })
+}
 
 // fileBackend serves recorded smartctl JSON from testdata.
 type fileBackend struct {
@@ -277,10 +286,13 @@ func TestRunSmartctl_FoldsStderrOnHardFailure(t *testing.T) {
 
 func TestRunSmartctl_Timeout(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("needs a POSIX shell")
+		t.Skip("needs the sleep command")
 	}
+	// Run `sleep` directly (not via a shell): CommandContext only kills the direct
+	// child, and a shell like dash forks sleep as a grandchild that would outlive
+	// the kill and block Wait until it finishes. Production runs smartctl directly.
 	start := time.Now()
-	_, err := runSmartctl("/bin/sh", 50*time.Millisecond, "-c", "sleep 5")
+	_, err := runSmartctl("sleep", 50*time.Millisecond, "5")
 	elapsed := time.Since(start)
 
 	if err == nil || !strings.Contains(err.Error(), "timed out") {
@@ -425,6 +437,7 @@ func TestFetchMetrics_MultipleDevices(t *testing.T) {
 }
 
 func TestFetchMetrics_AllDevicesFail(t *testing.T) {
+	quietLogs(t) // this test intentionally triggers a collect-failure warning
 	b := &fileBackend{
 		dir:     filepath.Join("..", "testdata"),
 		devices: []Device{{Name: "/dev/nope", Type: "nvme"}},
@@ -437,6 +450,7 @@ func TestFetchMetrics_AllDevicesFail(t *testing.T) {
 }
 
 func TestFetchMetrics_NoDevices(t *testing.T) {
+	quietLogs(t) // this test intentionally triggers a "no devices" warning
 	p := &SmartPlugin{Backend: &fileBackend{devices: nil}}
 	m, err := p.FetchMetrics()
 	if err != nil {
