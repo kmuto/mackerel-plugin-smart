@@ -40,7 +40,7 @@ sudo rpm -i mackerel-plugin-smart_<version>_linux_amd64.rpm
 `mackerel-plugin-smart_<version>_<os>_<arch>.zip`（例: `..._windows_amd64.zip`,
 `..._darwin_arm64.zip`）をダウンロードして展開します。
 
-- **Windows**: `mackerel-plugin-smart.exe` を **`mackerel-agent.exe` と同じディレクトリ**
+- **Windows**: `mackerel-plugin-smart.exe` を **`mackerel-agent.exe` と同じフォルダ**
   （例: `C:\Program Files\Mackerel\mackerel-agent\`）に配置してください。これにより
   `mackerel-agent.conf` の `command` で実行ファイル名だけ（パスなし）で参照できます（後述）。
 - **macOS**: 実行ファイルを任意の場所に配置し、`mackerel-agent.conf` の `command` で

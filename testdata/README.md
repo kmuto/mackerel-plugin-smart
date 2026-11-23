@@ -1,6 +1,6 @@
 # testdata — SMART サンプル JSON の出所
 
-このディレクトリの `*.json` は、実機の `smartctl -j` 出力フィクスチャです。
+このフォルダの `*.json` は、実機の `smartctl -j` 出力フィクスチャです。
 パーサのユニットテスト（実機なし）に使用します。出所は 2 系統あります。
 
 1. **prometheus-community/smartctl_exporter 由来**（下表の大半）。配布元時点でシリアルは `REDACTED` 済み。

@@ -55,7 +55,10 @@ var metricDefs = []metricDef{
 
 	{key: "grown_defects", graph: "error_sectors", label: "Grown Defects", defaultOn: true, scsi: true}, // SCSI/SAS reassigned bad sectors
 
-	{key: "temperature", graph: "temperature", label: "Temperature", defaultOn: true, special: true, ataIDs: []int{194, 190}, nvmeField: "temperature"},
+	// temperature/power_on_hours/power_cycles are read from top-level JSON fields in
+	// parse.go (not from ataIDs/nvmeField). The ATA raw of attr 194 is often a packed
+	// value (e.g. "27 (Min/Max 14/57)"), so top-level temperature.current is used.
+	{key: "temperature", graph: "temperature", label: "Temperature", defaultOn: true, special: true},
 
 	{key: "remaining_life_percent", graph: "wear", label: "Remaining Life", defaultOn: true, special: true},
 	{key: "available_spare_percent", graph: "wear", label: "Available Spare", defaultOn: true, nvmeField: "available_spare"},
@@ -64,8 +67,8 @@ var metricDefs = []metricDef{
 	{key: "critical_warning", graph: "status", label: "Critical Warning", defaultOn: true, nvmeField: "critical_warning"},
 
 	// --- informational metrics (off by default; -all or -include to enable) ---
-	{key: "power_on_hours", graph: "lifetime", label: "Power On Hours", special: true, nvmeField: "power_on_hours"},
-	{key: "power_cycles", graph: "lifetime", label: "Power Cycles", special: true, nvmeField: "power_cycles"},
+	{key: "power_on_hours", graph: "lifetime", label: "Power On Hours", special: true},
+	{key: "power_cycles", graph: "lifetime", label: "Power Cycles", special: true},
 	{key: "unsafe_shutdowns", graph: "lifetime", label: "Unsafe Shutdowns", ataIDs: []int{192, 235}, nvmeField: "unsafe_shutdowns"},
 	{key: "load_cycles", graph: "lifetime", label: "Load Cycles", scsi: true, ataIDs: []int{193}},
 	{key: "warning_temp_time", graph: "lifetime", label: "Warning Temp Time", nvmeField: "warning_temp_time"},

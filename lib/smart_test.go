@@ -3,7 +3,10 @@ package mpsmart
 import (
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
+	"time"
 )
 
 // fileBackend serves recorded smartctl JSON from testdata.
@@ -81,6 +84,13 @@ func TestParseATA_SSD(t *testing.T) {
 		"crc_errors":             0,
 		"remaining_life_percent": 91,                 // Wear_Leveling_Count (177) normalized value
 		"bytes_written":          216456537880 * 512, // Total_LBAs_Written (241) * logical_block_size
+	})
+	// Name-guard POSITIVE side: on this Samsung drive id 183/184 ARE legitimately
+	// Runtime_Bad_Block / End-to-End_Error, so the guard must accept them (the
+	// Micron test covers the rejection side). Guards too strict would drop these.
+	assertMetrics(t, dm, map[string]float64{
+		"runtime_bad_block": 0,
+		"end_to_end_errors": 0,
 	})
 }
 
@@ -209,6 +219,79 @@ func TestParseSCSI_StartStop(t *testing.T) {
 	})
 }
 
+// TestParseHealthFailed covers the irregular that actually matters for a health
+// monitor: a drive whose SMART self-assessment has FAILED. No recorded fixture
+// is in this state, so the input is synthesized. It also exercises a negative
+// margin (normalized value below its threshold = past the vendor trip point).
+func TestParseHealthFailed(t *testing.T) {
+	raw := []byte(`{
+      "device": {"name": "/dev/sdz", "protocol": "ATA"},
+      "serial_number": "FAILING01",
+      "smart_status": {"passed": false},
+      "temperature": {"current": 55},
+      "ata_smart_attributes": {"table": [
+        {"id": 5, "name": "Reallocated_Sector_Ct", "value": 120, "worst": 120, "thresh": 140, "raw": {"value": 1200}},
+        {"id": 197, "name": "Current_Pending_Sector", "value": 100, "worst": 100, "thresh": 0, "raw": {"value": 48}}
+      ]}
+    }`)
+	dm, err := parseMetrics(raw)
+	if err != nil {
+		t.Fatalf("parse: %s", err)
+	}
+	assertMetrics(t, dm, map[string]float64{
+		"health_passed":              0,    // the whole point: failed assessment -> 0
+		"reallocated_sectors":        1200, // raw count, not the normalized value
+		"pending_sectors":            48,
+		"reallocated_sectors_margin": -20, // value(120) - thresh(140): past the trip point
+	})
+}
+
+// runSmartctl robustness: smartctl's exit status is a bitmask (non-zero even on
+// success-with-warnings), a hard failure should surface stderr, and a hang must
+// be bounded by the timeout. These exercise the exec path, which fixtures cannot.
+func TestRunSmartctl_ToleratesExitStatusWithOutput(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a POSIX shell")
+	}
+	out, err := runSmartctl("/bin/sh", 5*time.Second, "-c", `printf '{"ok":1}'; exit 4`)
+	if err != nil {
+		t.Fatalf("exit 4 with output should be tolerated, got err: %v", err)
+	}
+	if string(out) != `{"ok":1}` {
+		t.Errorf("out = %q, want JSON", out)
+	}
+}
+
+func TestRunSmartctl_FoldsStderrOnHardFailure(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a POSIX shell")
+	}
+	_, err := runSmartctl("/bin/sh", 5*time.Second, "-c", "echo permission denied >&2; exit 2")
+	if err == nil {
+		t.Fatal("hard failure with no output should return an error")
+	}
+	if !strings.Contains(err.Error(), "permission denied") {
+		t.Errorf("stderr should be folded into the error, got: %v", err)
+	}
+}
+
+func TestRunSmartctl_Timeout(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a POSIX shell")
+	}
+	start := time.Now()
+	_, err := runSmartctl("/bin/sh", 50*time.Millisecond, "-c", "sleep 5")
+	elapsed := time.Since(start)
+
+	if err == nil || !strings.Contains(err.Error(), "timed out") {
+		t.Errorf("expected a timeout error, got: %v", err)
+	}
+	// The point of the timeout: the hang must be bounded, not run to sleep's 5s.
+	if elapsed > 2*time.Second {
+		t.Errorf("timeout did not abort promptly: took %s", elapsed)
+	}
+}
+
 func TestDeviceKey(t *testing.T) {
 	dm := &DeviceMetrics{Name: "sda", Serial: "WD-WCC4N/0123"}
 	if got := dm.DeviceKey(); got != "sda_WD-WCC4N_0123" {
@@ -273,16 +356,22 @@ func TestSelectedKeys_ExcludeGlob(t *testing.T) {
 func TestGraphDefinition_Default(t *testing.T) {
 	p := &SmartPlugin{}
 	g := p.GraphDefinition()
-	// default graphs: error_sectors, io_errors, flash_errors, temperature,
-	// wear, status, health_margin  (lifetime/written/corrected are informational)
-	if n := 7; len(g) != n {
-		t.Errorf("GraphDefinition = %d graphs, want %d (%v)", len(g), n, keysOf(g))
+	// Intent-based (not a brittle count): the failure-indicator graphs are present,
+	// the informational ones are not, and the dropped bare-normalized graph is gone.
+	for _, want := range []string{
+		"smart.error_sectors.#", "smart.io_errors.#", "smart.flash_errors.#",
+		"smart.temperature.#", "smart.wear.#", "smart.status.#", "smart.health_margin.#",
+	} {
+		if _, ok := g[want]; !ok {
+			t.Errorf("default graph %q missing (%v)", want, keysOf(g))
+		}
 	}
-	if _, ok := g["smart.lifetime.#"]; ok {
-		t.Errorf("lifetime graph should not appear in default definition")
-	}
-	if _, ok := g["smart.health.#"]; ok {
-		t.Errorf("health (bare normalized) graph should no longer exist")
+	for _, absent := range []string{
+		"smart.lifetime.#", "smart.written.#", "smart.corrected_errors.#", "smart.health.#",
+	} {
+		if _, ok := g[absent]; ok {
+			t.Errorf("graph %q must not appear in the default definition", absent)
+		}
 	}
 }
 
