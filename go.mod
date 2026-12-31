@@ -7,4 +7,4 @@ require (
 	github.com/mackerelio/golib v1.2.2
 )
 
-require golang.org/x/text v0.25.0 // indirect
+require golang.org/x/text v0.39.0 // indirect
